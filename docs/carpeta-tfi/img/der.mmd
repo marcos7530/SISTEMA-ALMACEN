@@ -1,0 +1,117 @@
+erDiagram
+    USUARIO ||--o{ VENTA : registra
+    USUARIO ||--o{ MOVIMIENTOSTOCK : realiza
+    USUARIO ||--o{ AUDITORIALOG : genera
+    USUARIO ||--o{ TOKENRECUPERACION : solicita
+    CATEGORIA ||--o{ PRODUCTO : clasifica
+    PRODUCTO ||--o{ DETALLEVENTA : incluido_en
+    PRODUCTO ||--o{ MOVIMIENTOSTOCK : afecta
+    VENTA ||--o{ DETALLEVENTA : compuesta_por
+    VENTA ||--o{ VENTAPAGO : pagada_con
+    VENTA ||--o{ COMPROBANTE : facturada_en
+    MEDIOPAGO ||--o{ VENTAPAGO : usado_en
+    COMPROBANTE |o--o| COMPROBANTE : asociado_a
+
+    USUARIO {
+        int Id PK
+        string Nombre
+        string Email
+        string PasswordHash
+        Rol Rol
+        bool Activo
+        int IntentosFallidos
+        datetime BloqueadoHasta
+        datetime FechaCreacion
+    }
+    TOKENRECUPERACION {
+        int Id PK
+        int UsuarioId FK
+        string Token
+        bool Usado
+        datetime FechaCreacion
+        datetime FechaExpiracion
+    }
+    CATEGORIA {
+        int Id PK
+        string Nombre
+        string Descripcion
+        decimal MargenGanancia
+        bool Activo
+        datetime FechaCreacion
+    }
+    PRODUCTO {
+        int Id PK
+        string Nombre
+        string CodigoBarras
+        string Descripcion
+        decimal Precio
+        decimal PrecioCosto
+        decimal MargenGanancia
+        int Stock
+        int StockMinimo
+        int CategoriaId FK
+        bool Activo
+        datetime FechaCreacion
+        datetime FechaModificacion
+    }
+    MOVIMIENTOSTOCK {
+        int Id PK
+        int ProductoId FK
+        int UsuarioId FK
+        TipoMovimientoStock Tipo
+        MotivoBajaStock Motivo
+        int Cantidad
+        int StockAnterior
+        int StockNuevo
+        string Observacion
+        datetime Fecha
+    }
+    VENTA {
+        int Id PK
+        int UsuarioId FK
+        datetime Fecha
+        decimal Total
+        EstadoVenta Estado
+        datetime FechaCreacion
+    }
+    DETALLEVENTA {
+        int Id PK
+        int VentaId FK
+        int ProductoId FK
+        int Cantidad
+        decimal PrecioUnitario
+        decimal Subtotal
+    }
+    VENTAPAGO {
+        int Id PK
+        int VentaId FK
+        int MedioPagoId FK
+        decimal Monto
+    }
+    MEDIOPAGO {
+        int Id PK
+        string Nombre
+        bool Activo
+        bool EsSistema
+    }
+    COMPROBANTE {
+        int Id PK
+        int VentaId FK
+        int TipoComprobante
+        long NumeroComprobante
+        string CAE
+        datetime FechaVencimientoCAE
+        EstadoComprobante Estado
+        string ErrorDetalle
+        datetime FechaEmision
+        int ComprobanteAsociadoId FK
+    }
+    AUDITORIALOG {
+        long Id PK
+        int UsuarioId FK
+        TipoOperacion TipoOperacion
+        string EntidadAfectada
+        string RegistroAfectadoId
+        string Descripcion
+        datetime Fecha
+    }

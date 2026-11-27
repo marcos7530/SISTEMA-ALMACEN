@@ -22,7 +22,6 @@
             <select class="form-select" @bind="_estadoFiltro" @bind:after="ApplyEstadoFilter">
                 <option value="activos">Activos</option>
                 <option value="inactivos">Inhabilitados</option>
-                <option value="todos">Todos</option>
             </select>
         </div>
         <div class="col text-end">
@@ -82,7 +81,7 @@ else
             {
                 @if (_editingId == categoria.Id)
                 {
-                    <tr>
+                    <tr @key="categoria.Id">
                         <td>
                             <input type="text" class="form-control" @bind="_editCategoria.Nombre" />
                         </td>
@@ -105,7 +104,7 @@ else
                 }
                 else
                 {
-                    <tr>
+                    <tr @key="categoria.Id">
                         <td>@categoria.Nombre</td>
                         <td>@categoria.Descripcion</td>
                         <td>@(categoria.MargenGanancia.HasValue ? $"{categoria.MargenGanancia.Value:0.##}%" : "-")</td>
@@ -114,6 +113,7 @@ else
                             <td>
                                 <div class="form-check form-switch">
                                     <input class="form-check-input" type="checkbox" role="switch"
+                                           @key="@($"estado-{categoria.Id}-{categoria.Activo}")"
                                            checked="@categoria.Activo"
                                            disabled="@(_togglingId == categoria.Id)"
                                            @onchange="@(e => CambiarEstado(categoria, (bool)e.Value!))" />
@@ -125,9 +125,6 @@ else
                             <td>
                                 <button class="btn btn-warning btn-sm" @onclick="() => StartEdit(categoria)" disabled="@(_isEditing)">
                                     Editar
-                                </button>
-                                <button class="btn btn-danger btn-sm" @onclick="() => DeleteCategoria(categoria)" disabled="@(_isEditing)">
-                                    Eliminar
                                 </button>
                             </td>
                         }
@@ -338,31 +335,6 @@ else
         finally
         {
             _isSaving = false;
-        }
-    }
-
-    private async Task DeleteCategoria(CategoriaDto categoria)
-    {
-        ClearMessages();
-
-        try
-        {
-            var response = await Http.DeleteAsync($"api/categorias/{categoria.Id}");
-
-            if (response.IsSuccessStatusCode)
-            {
-                _successMessage = $"Categoría '{categoria.Nombre}' eliminada exitosamente.";
-                await LoadCategorias();
-            }
-            else
-            {
-                var errorResult = await ApiErrorParser.ParseAsync(response);
-                _errorMessage = errorResult.GeneralError ?? "Error al eliminar la categoría.";
-            }
-        }
-        catch (Exception)
-        {
-            _errorMessage = "Error de conexión. Intente nuevamente.";
         }
     }
 

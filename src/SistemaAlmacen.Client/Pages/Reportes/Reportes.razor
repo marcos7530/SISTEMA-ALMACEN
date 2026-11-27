@@ -1,4 +1,5 @@
 @page "/reportes"
+@using System.Linq
 @attribute [Authorize(Roles = "Administrador")]
 @inject HttpClient Http
 @inject IJSRuntime JS
@@ -65,7 +66,6 @@ else if (_reportGenerated)
         <div class="btn-group ms-2">
             <button class="btn btn-outline-secondary btn-sm" @onclick='() => Export(FormatoExportacion.PDF)' disabled="@_isExporting">PDF</button>
             <button class="btn btn-outline-secondary btn-sm" @onclick='() => Export(FormatoExportacion.Excel)' disabled="@_isExporting">Excel</button>
-            <button class="btn btn-outline-secondary btn-sm" @onclick='() => Export(FormatoExportacion.CSV)' disabled="@_isExporting">CSV</button>
         </div>
         @if (_isExporting)
         {
@@ -95,7 +95,7 @@ else if (_reportGenerated)
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var dia in _reporteVentas.DesgloseDiario)
+                    @foreach (var dia in GetPaged(_reporteVentas.DesgloseDiario, _ventasPage))
                     {
                         <tr>
                             <td>@dia.Fecha.ToString("dd/MM/yyyy")</td>
@@ -105,6 +105,27 @@ else if (_reportGenerated)
                     }
                 </tbody>
             </table>
+            var _ventasTotalPages = TotalPages(_reporteVentas.DesgloseDiario.Count);
+            @if (_ventasTotalPages > 1)
+            {
+                <nav aria-label="Paginación de desglose diario">
+                    <ul class="pagination">
+                        <li class="page-item @(_ventasPage <= 1 ? "disabled" : "")">
+                            <button class="page-link" @onclick="() => _ventasPage--" disabled="@(_ventasPage <= 1)">Anterior</button>
+                        </li>
+                        @for (int i = 1; i <= _ventasTotalPages; i++)
+                        {
+                            var pageNum = i;
+                            <li class="page-item @(_ventasPage == pageNum ? "active" : "")">
+                                <button class="page-link" @onclick="() => _ventasPage = pageNum">@pageNum</button>
+                            </li>
+                        }
+                        <li class="page-item @(_ventasPage >= _ventasTotalPages ? "disabled" : "")">
+                            <button class="page-link" @onclick="() => _ventasPage++" disabled="@(_ventasPage >= _ventasTotalPages)">Siguiente</button>
+                        </li>
+                    </ul>
+                </nav>
+            }
         }
         else
         {
@@ -125,11 +146,13 @@ else if (_reportGenerated)
                     </tr>
                 </thead>
                 <tbody>
-                    @for (int i = 0; i < _productosMasVendidos.Count; i++)
+                    @{
+                        var _prodStart = (_productosPage - 1) * PageSize;
+                    }
+                    @foreach (var (p, idx) in GetPaged(_productosMasVendidos, _productosPage).Select((p, idx) => (p, idx)))
                     {
-                        var p = _productosMasVendidos[i];
                         <tr>
-                            <td>@(i + 1)</td>
+                            <td>@(_prodStart + idx + 1)</td>
                             <td>@p.Nombre</td>
                             <td>@p.Categoria</td>
                             <td>@p.CantidadVendida</td>
@@ -137,6 +160,27 @@ else if (_reportGenerated)
                     }
                 </tbody>
             </table>
+            var _productosTotalPages = TotalPages(_productosMasVendidos.Count);
+            @if (_productosTotalPages > 1)
+            {
+                <nav aria-label="Paginación de productos más vendidos">
+                    <ul class="pagination">
+                        <li class="page-item @(_productosPage <= 1 ? "disabled" : "")">
+                            <button class="page-link" @onclick="() => _productosPage--" disabled="@(_productosPage <= 1)">Anterior</button>
+                        </li>
+                        @for (int i = 1; i <= _productosTotalPages; i++)
+                        {
+                            var pageNum = i;
+                            <li class="page-item @(_productosPage == pageNum ? "active" : "")">
+                                <button class="page-link" @onclick="() => _productosPage = pageNum">@pageNum</button>
+                            </li>
+                        }
+                        <li class="page-item @(_productosPage >= _productosTotalPages ? "disabled" : "")">
+                            <button class="page-link" @onclick="() => _productosPage++" disabled="@(_productosPage >= _productosTotalPages)">Siguiente</button>
+                        </li>
+                    </ul>
+                </nav>
+            }
         }
         else
         {
@@ -158,7 +202,7 @@ else if (_reportGenerated)
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var item in _inventario)
+                    @foreach (var item in GetPaged(_inventario, _inventarioPage))
                     {
                         <tr>
                             <td>@item.Nombre</td>
@@ -174,6 +218,27 @@ else if (_reportGenerated)
                     }
                 </tbody>
             </table>
+            var _inventarioTotalPages = TotalPages(_inventario.Count);
+            @if (_inventarioTotalPages > 1)
+            {
+                <nav aria-label="Paginación de inventario">
+                    <ul class="pagination">
+                        <li class="page-item @(_inventarioPage <= 1 ? "disabled" : "")">
+                            <button class="page-link" @onclick="() => _inventarioPage--" disabled="@(_inventarioPage <= 1)">Anterior</button>
+                        </li>
+                        @for (int i = 1; i <= _inventarioTotalPages; i++)
+                        {
+                            var pageNum = i;
+                            <li class="page-item @(_inventarioPage == pageNum ? "active" : "")">
+                                <button class="page-link" @onclick="() => _inventarioPage = pageNum">@pageNum</button>
+                            </li>
+                        }
+                        <li class="page-item @(_inventarioPage >= _inventarioTotalPages ? "disabled" : "")">
+                            <button class="page-link" @onclick="() => _inventarioPage++" disabled="@(_inventarioPage >= _inventarioTotalPages)">Siguiente</button>
+                        </li>
+                    </ul>
+                </nav>
+            }
         }
         else
         {
@@ -195,7 +260,7 @@ else if (_reportGenerated)
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var item in _stockBajo)
+                    @foreach (var item in GetPaged(_stockBajo, _stockBajoPage))
                     {
                         <tr>
                             <td>@item.Nombre</td>
@@ -211,6 +276,27 @@ else if (_reportGenerated)
                     }
                 </tbody>
             </table>
+            var _stockBajoTotalPages = TotalPages(_stockBajo.Count);
+            @if (_stockBajoTotalPages > 1)
+            {
+                <nav aria-label="Paginación de stock bajo">
+                    <ul class="pagination">
+                        <li class="page-item @(_stockBajoPage <= 1 ? "disabled" : "")">
+                            <button class="page-link" @onclick="() => _stockBajoPage--" disabled="@(_stockBajoPage <= 1)">Anterior</button>
+                        </li>
+                        @for (int i = 1; i <= _stockBajoTotalPages; i++)
+                        {
+                            var pageNum = i;
+                            <li class="page-item @(_stockBajoPage == pageNum ? "active" : "")">
+                                <button class="page-link" @onclick="() => _stockBajoPage = pageNum">@pageNum</button>
+                            </li>
+                        }
+                        <li class="page-item @(_stockBajoPage >= _stockBajoTotalPages ? "disabled" : "")">
+                            <button class="page-link" @onclick="() => _stockBajoPage++" disabled="@(_stockBajoPage >= _stockBajoTotalPages)">Siguiente</button>
+                        </li>
+                    </ul>
+                </nav>
+            }
         }
         else
         {
@@ -234,6 +320,12 @@ else if (_reportGenerated)
     private List<ReporteInventarioDto>? _inventario;
     private List<ReporteStockBajoDto>? _stockBajo;
 
+    private const int PageSize = 10;
+    private int _ventasPage = 1;
+    private int _productosPage = 1;
+    private int _inventarioPage = 1;
+    private int _stockBajoPage = 1;
+
     private void SetTab(string tab)
     {
         _activeTab = tab;
@@ -242,11 +334,21 @@ else if (_reportGenerated)
         _successMessage = null;
     }
 
+    private static IEnumerable<T> GetPaged<T>(IEnumerable<T> source, int page)
+        => source.Skip((page - 1) * PageSize).Take(PageSize);
+
+    private static int TotalPages(int totalCount)
+        => (int)Math.Ceiling(totalCount / (double)PageSize);
+
     private async Task GenerateReport()
     {
         _isLoading = true;
         _errorMessage = null;
         _reportGenerated = false;
+        _ventasPage = 1;
+        _productosPage = 1;
+        _inventarioPage = 1;
+        _stockBajoPage = 1;
 
         try
         {
@@ -326,7 +428,6 @@ else if (_reportGenerated)
     {
         FormatoExportacion.PDF => "pdf",
         FormatoExportacion.Excel => "xlsx",
-        FormatoExportacion.CSV => "csv",
         _ => "bin"
     };
 

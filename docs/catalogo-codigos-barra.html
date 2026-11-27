@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Catálogo de Productos - Códigos de Barra</title>
+  <!-- JsBarcode: genera códigos de barra escaneables (EAN-13) -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      margin: 0;
+      padding: 24px;
+      color: #1a1a1a;
+      background: #fff;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 20px;
+      border-bottom: 2px solid #333;
+      padding-bottom: 12px;
+    }
+    header h1 { margin: 0 0 4px; font-size: 22px; }
+    header p { margin: 0; font-size: 13px; color: #555; }
+
+    .toolbar {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .toolbar button {
+      font-size: 14px;
+      padding: 8px 18px;
+      border: none;
+      border-radius: 6px;
+      background: #2563eb;
+      color: #fff;
+      cursor: pointer;
+    }
+    .toolbar button:hover { background: #1d4ed8; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .card {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      page-break-inside: avoid;
+    }
+    .info { min-width: 0; flex: 1; }
+    .info .nombre {
+      font-size: 14px;
+      font-weight: 600;
+      margin: 0 0 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .info .precio { font-size: 13px; color: #16a34a; font-weight: 600; margin: 0; }
+    .info .codigo { font-size: 11px; color: #64748b; margin: 2px 0 0; font-family: monospace; }
+    .barcode { flex-shrink: 0; }
+    .barcode svg { display: block; }
+
+    footer {
+      margin-top: 20px;
+      text-align: center;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    @media print {
+      body { padding: 0; }
+      .toolbar { display: none; }
+      .card { border: 1px solid #333; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Catálogo de Productos</h1>
+    <p>Sistema Almacén &middot; Códigos de barra para escaneo</p>
+  </header>
+
+  <div class="toolbar">
+    <button onclick="window.print()">🖨️ Imprimir</button>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <footer id="footer"></footer>
+
+  <script>
+    // Productos extraídos de la base de datos (Activo = 1, con código de barras)
+    const productos = [
+      { nombre: "Aceite Girasol 1.5L", codigo: "7790070100153", precio: 18000.00 },
+      { nombre: "Agua Mineral 1.5L", codigo: "7790315000125", precio: 1100.00 },
+      { nombre: "Alfajor Havanna", codigo: "7790270001012", precio: 2200.00 },
+      { nombre: "Arroz Largo Fino 1kg", codigo: "7790580110017", precio: 1600.00 },
+      { nombre: "Atún en Lata 170g", codigo: "7790360001706", precio: 2500.00 },
+      { nombre: "Azúcar 1kg", codigo: "7790580130015", precio: 1300.00 },
+      { nombre: "Cerveza Quilmes 1L", codigo: "7792798001015", precio: 2800.00 },
+      { nombre: "Chocolate Milka 150g", codigo: "7622300513092", precio: 3800.00 },
+      { nombre: "Coca-Cola 2.25L", codigo: "7790895000584", precio: 2500.00 },
+      { nombre: "Desodorante Rexona 150ml", codigo: "7791293012568", precio: 4500.00 },
+      { nombre: "Detergente 750ml", codigo: "7791290007895", precio: 1800.00 },
+      { nombre: "Facturas x docena", codigo: "2000003000012", precio: 4500.00 },
+      { nombre: "Fernet Branca 750ml", codigo: "8002920020016", precio: 12500.00 },
+      { nombre: "Fideos Spaghetti 500g", codigo: "7790040100008", precio: 1200.00 },
+      { nombre: "Galletas de Agua x 3", codigo: "7790040195004", precio: 2100.00 },
+      { nombre: "Galletitas Oreo", codigo: "7622300489434", precio: 2000.00 },
+      { nombre: "Harina 000 1kg", codigo: "7790580120016", precio: 900.00 },
+      { nombre: "Jabón Dove 90g", codigo: "7891150001930", precio: 1500.00 },
+      { nombre: "Jabón en Polvo 800g", codigo: "7791290012899", precio: 4500.00 },
+      { nombre: "Jamón Cocido x kg", codigo: "2000004000011", precio: 9800.00 },
+      { nombre: "Jugo Cepita 1L", codigo: "7790895063107", precio: 1800.00 },
+      { nombre: "Lavandina 2L", codigo: "7790250042586", precio: 1500.00 },
+      { nombre: "Leche Entera 1L", codigo: "7790742100108", precio: 1100.00 },
+      { nombre: "Manteca 200g", codigo: "7790742300102", precio: 2200.00 },
+      { nombre: "Pan Francés x kg", codigo: "2000002000013", precio: 1800.00 },
+      { nombre: "Papas Fritas Lays 270g", codigo: "7790310982709", precio: 3500.00 },
+      { nombre: "Papel Higiénico x4", codigo: "7790250051045", precio: 3200.00 },
+      { nombre: "Pasta Dental Colgate 90g", codigo: "7891024130209", precio: 2800.00 },
+      { nombre: "Queso Cremoso x kg", codigo: "2000001000014", precio: 8500.00 },
+      { nombre: "Queso de Máquina x kg", codigo: "2000005000010", precio: 7500.00 },
+      { nombre: "Salame x kg", codigo: "2000006000019", precio: 11000.00 },
+      { nombre: "Shampoo Sedal 340ml", codigo: "7791293025346", precio: 4200.00 },
+      { nombre: "Yogur Firme Frutilla", codigo: "7790742200105", precio: 900.00 }
+    ];
+
+    const fmtPrecio = new Intl.NumberFormat("es-AR", {
+      style: "currency", currency: "ARS", minimumFractionDigits: 2
+    });
+
+    const grid = document.getElementById("grid");
+
+    productos.forEach((p, i) => {
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const info = document.createElement("div");
+      info.className = "info";
+      info.innerHTML = `
+        <p class="nombre" title="${p.nombre}">${p.nombre}</p>
+        <p class="precio">${fmtPrecio.format(p.precio)}</p>
+        <p class="codigo">${p.codigo}</p>
+      `;
+
+      const barcodeWrap = document.createElement("div");
+      barcodeWrap.className = "barcode";
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.id = "bc-" + i;
+      barcodeWrap.appendChild(svg);
+
+      card.appendChild(info);
+      card.appendChild(barcodeWrap);
+      grid.appendChild(card);
+
+      // EAN-13 tiene 13 dígitos; si no cumple, se dibuja como CODE128
+      const esEan13 = /^\d{13}$/.test(p.codigo);
+      try {
+        JsBarcode(svg, p.codigo, {
+          format: esEan13 ? "EAN13" : "CODE128",
+          width: 1.6,
+          height: 45,
+          fontSize: 12,
+          margin: 4,
+          displayValue: true
+        });
+      } catch (e) {
+        // Fallback si el código no es válido para EAN13
+        JsBarcode(svg, p.codigo, {
+          format: "CODE128",
+          width: 1.4,
+          height: 45,
+          fontSize: 12,
+          margin: 4,
+          displayValue: true
+        });
+      }
+    });
+
+    document.getElementById("footer").textContent =
+      `${productos.length} productos · Generado el ${new Date().toLocaleDateString("es-AR")}`;
+  </script>
+</body>
+</html>

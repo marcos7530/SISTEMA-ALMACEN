@@ -15,6 +15,12 @@ public sealed class ApiErrorResult
     public string? GeneralError { get; init; }
 
     /// <summary>
+    /// Código de error programático que envía el backend (ej: "PRODUCTO_NO_ENCONTRADO").
+    /// Null si la respuesta no incluye un código.
+    /// </summary>
+    public string? ErrorCode { get; init; }
+
+    /// <summary>
     /// Errores de validación por campo. La clave es el nombre del campo,
     /// el valor es la lista de mensajes de error para ese campo.
     /// </summary>
@@ -71,6 +77,12 @@ public static class ApiErrorParser
             using var doc = JsonDocument.Parse(content);
             var root = doc.RootElement;
 
+            // Código de error programático opcional: { "errorCode": "PRODUCTO_NO_ENCONTRADO" }
+            var errorCode = root.TryGetProperty("errorCode", out var errorCodeElement) &&
+                            errorCodeElement.ValueKind == JsonValueKind.String
+                ? errorCodeElement.GetString()
+                : null;
+
             // Intenta extraer errores de campo: { "errors": { "field": ["msg"] } }
             if (root.TryGetProperty("errors", out var errorsElement) &&
                 errorsElement.ValueKind == JsonValueKind.Object)
@@ -94,7 +106,7 @@ public static class ApiErrorParser
 
                 if (fieldErrors.Count > 0)
                 {
-                    return new ApiErrorResult { FieldErrors = fieldErrors };
+                    return new ApiErrorResult { FieldErrors = fieldErrors, ErrorCode = errorCode };
                 }
             }
 
@@ -104,7 +116,8 @@ public static class ApiErrorParser
             {
                 return new ApiErrorResult
                 {
-                    GeneralError = messageElement.GetString()
+                    GeneralError = messageElement.GetString(),
+                    ErrorCode = errorCode
                 };
             }
 
@@ -118,13 +131,15 @@ public static class ApiErrorParser
 
                 return new ApiErrorResult
                 {
-                    GeneralError = detail ?? titleElement.GetString()
+                    GeneralError = detail ?? titleElement.GetString(),
+                    ErrorCode = errorCode
                 };
             }
 
             return new ApiErrorResult
             {
-                GeneralError = GetDefaultErrorMessage(response.StatusCode)
+                GeneralError = GetDefaultErrorMessage(response.StatusCode),
+                ErrorCode = errorCode
             };
         }
         catch (JsonException)

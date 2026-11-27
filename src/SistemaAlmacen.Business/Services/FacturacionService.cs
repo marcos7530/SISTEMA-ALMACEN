@@ -206,6 +206,35 @@ public class FacturacionService : IFacturacionService
     }
 
     /// <inheritdoc />
+    public async Task<ComprobanteDto?> ConsultarNotaCreditoAsync(int ventaId)
+    {
+        var notaCredito = await _unitOfWork.Comprobantes.GetNotaCreditoPorVentaIdAsync(ventaId);
+        if (notaCredito is null || notaCredito.Estado != EstadoComprobante.Emitido)
+            return null;
+
+        return MapToDto(notaCredito);
+    }
+
+    /// <inheritdoc />
+    public async Task<byte[]> GenerarPdfNotaCreditoAsync(int ventaId)
+    {
+        var venta = await _unitOfWork.Ventas.GetVentaConDetallesAsync(ventaId);
+        if (venta is null)
+            return Array.Empty<byte>();
+
+        var notaCredito = await _unitOfWork.Comprobantes.GetNotaCreditoPorVentaIdAsync(ventaId);
+        if (notaCredito is null || notaCredito.Estado != EstadoComprobante.Emitido)
+            return Array.Empty<byte>();
+
+        // Cargar la factura original para mostrarla como comprobante asociado en el PDF.
+        notaCredito.ComprobanteAsociado ??= await _unitOfWork.Comprobantes.GetByVentaIdAsync(ventaId);
+
+        var vendedor = venta.Usuario?.Nombre ?? "Sin asignar";
+
+        return _pdfGenerator.Generar(notaCredito, venta, vendedor);
+    }
+
+    /// <inheritdoc />
     public async Task<Result<ComprobanteDto>> EmitirNotaCreditoAsync(int ventaId)
     {
         var venta = await _unitOfWork.Ventas.GetVentaConDetallesAsync(ventaId);

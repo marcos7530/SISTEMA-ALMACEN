@@ -122,6 +122,14 @@ public class ComprobantePdfGenerator
                     right.Item().Text($"Punto de Venta: {PuntoDeVenta:D5}");
                     right.Item().Text($"Comp. Nro: {comprobante.NumeroComprobante:D8}");
                     right.Item().Text($"Fecha de Emisión: {comprobante.FechaEmision:dd/MM/yyyy}");
+
+                    // Notas de crédito: referencia a la factura original que anulan.
+                    if (comprobante.ComprobanteAsociado is { } asociado)
+                    {
+                        var tipoAsociado = ObtenerNombreTipoComprobante(asociado.TipoComprobante);
+                        right.Item().Text($"Comprobante asociado: {tipoAsociado} {PuntoDeVenta:D5}-{asociado.NumeroComprobante:D8}")
+                            .FontSize(8);
+                    }
                 });
             });
 

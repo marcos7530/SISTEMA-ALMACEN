@@ -57,4 +57,18 @@ public interface IFacturacionService
     /// <param name="ventaId">ID de la venta cuya factura se anula con nota de crédito.</param>
     /// <returns>Resultado con la nota de crédito emitida o error.</returns>
     Task<Result<ComprobanteDto>> EmitirNotaCreditoAsync(int ventaId);
+
+    /// <summary>
+    /// Consulta los datos de la nota de crédito emitida para una venta anulada.
+    /// </summary>
+    /// <param name="ventaId">ID de la venta.</param>
+    /// <returns>Datos de la nota de crédito, o null si no existe o no fue emitida.</returns>
+    Task<ComprobanteDto?> ConsultarNotaCreditoAsync(int ventaId);
+
+    /// <summary>
+    /// Genera el PDF de la nota de crédito emitida para una venta anulada.
+    /// </summary>
+    /// <param name="ventaId">ID de la venta.</param>
+    /// <returns>Bytes del PDF, o un arreglo vacío si no hay nota de crédito emitida.</returns>
+    Task<byte[]> GenerarPdfNotaCreditoAsync(int ventaId);
 }

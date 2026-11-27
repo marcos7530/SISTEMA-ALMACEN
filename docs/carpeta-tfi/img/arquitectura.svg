@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="720" viewBox="0 0 760 720" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2b2f36"/>
+    </marker>
+  </defs>
+
+  <rect width="760" height="720" fill="#ffffff"/>
+
+  <text x="380" y="46" text-anchor="middle" font-size="24" font-weight="700" fill="#1a1d24">Arquitectura en Capas — Sistema POS</text>
+
+  <!-- CLIENT -->
+  <rect x="200" y="80" width="360" height="70" rx="10" fill="#4361ee"/>
+  <text x="380" y="113" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Client</text>
+  <text x="380" y="135" text-anchor="middle" font-size="13" fill="#e6ecff">Blazor WebAssembly (PWA)</text>
+
+  <line x1="380" y1="150" x2="380" y2="188" stroke="#2b2f36" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <!-- SERVER -->
+  <rect x="200" y="190" width="360" height="70" rx="10" fill="#3a86ff"/>
+  <text x="380" y="223" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Server</text>
+  <text x="380" y="245" text-anchor="middle" font-size="13" fill="#e6f2ff">API REST (ASP.NET Core)</text>
+
+  <line x1="380" y1="260" x2="380" y2="298" stroke="#2b2f36" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <!-- BUSINESS -->
+  <rect x="200" y="300" width="360" height="70" rx="10" fill="#1fb3a6"/>
+  <text x="380" y="333" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Business</text>
+  <text x="380" y="355" text-anchor="middle" font-size="13" fill="#e6fffb">Lógica de negocio (Services)</text>
+
+  <line x1="380" y1="370" x2="380" y2="408" stroke="#2b2f36" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <!-- DATA -->
+  <rect x="200" y="410" width="360" height="70" rx="10" fill="#52b24a"/>
+  <text x="380" y="443" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Data</text>
+  <text x="380" y="465" text-anchor="middle" font-size="13" fill="#edffe6">EF Core · Repositorios</text>
+
+  <line x1="380" y1="480" x2="380" y2="518" stroke="#2b2f36" stroke-width="3" marker-end="url(#arrow)"/>
+
+  <!-- DATABASE -->
+  <path d="M260 540 a120 22 0 0 1 240 0 v56 a120 22 0 0 1 -240 0 z" fill="#5c6370"/>
+  <ellipse cx="380" cy="540" rx="120" ry="22" fill="#767c87"/>
+  <text x="380" y="580" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">SQL Server</text>
+
+  <!-- SHARED -->
+  <rect x="590" y="80" width="130" height="390" rx="10" fill="#ff9e2c"/>
+  <text x="655" y="270" text-anchor="middle" font-size="18" font-weight="700" fill="#5a3d00">Shared</text>
+  <text x="655" y="294" text-anchor="middle" font-size="12" fill="#6b4a00">DTOs · Enums</text>
+
+  <text x="380" y="650" text-anchor="middle" font-size="13" fill="#5c6370">Las dependencias van de arriba hacia abajo (una sola dirección)</text>
+</svg>

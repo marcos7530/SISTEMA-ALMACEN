@@ -27,10 +27,10 @@ public interface IReporteService
     Task<List<ProductoMasVendidoDto>> GenerarReporteProductosAsync(DateTime fechaInicio, DateTime fechaFin);
 
     /// <summary>
-    /// Genera un listado de todos los productos registrados (activos e inactivos)
+    /// Genera un listado de los productos con stock mayor a 0
     /// con nombre, categoría, stock actual, precio y estado.
     /// </summary>
-    /// <returns>Lista completa de productos del inventario.</returns>
+    /// <returns>Lista de productos del inventario con stock disponible.</returns>
     Task<List<ReporteInventarioDto>> GenerarReporteInventarioAsync();
 
     /// <summary>
@@ -49,7 +49,7 @@ public interface IReporteService
     Task<DashboardDto> GenerarDashboardAsync();
 
     /// <summary>
-    /// Exporta un reporte al formato solicitado (PDF, Excel, CSV).
+    /// Exporta un reporte al formato solicitado (PDF, Excel).
     /// Placeholder: la implementación real se realizará en la tarea 17.2.
     /// </summary>
     /// <param name="request">Datos de exportación: formato, tipo de reporte y rango de fechas.</param>

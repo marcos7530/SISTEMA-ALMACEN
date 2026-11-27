@@ -167,6 +167,56 @@ else if (_venta is not null)
             </div>
         </div>
     }
+
+    <!-- Nota de crédito (ventas anuladas) -->
+    @if (_venta.Estado == EstadoVenta.Anulada)
+    {
+        <div class="card mb-3">
+            <div class="card-header">Nota de crédito</div>
+            <div class="card-body">
+                @if (_notaCredito is null)
+                {
+                    <div class="d-flex flex-wrap align-items-center gap-3">
+                        <span class="text-muted">
+                            No hay una nota de crédito emitida para esta venta. Si acabás de anularla,
+                            puede demorar unos segundos en emitirse.
+                        </span>
+                        <button class="btn btn-outline-secondary btn-sm" @onclick="ActualizarNotaCredito"
+                                disabled="@_procesandoNotaCredito">
+                            <i class="bi bi-arrow-clockwise"></i> Actualizar
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <p class="mb-3">
+                        <strong>N°:</strong> @_notaCredito.NumeroComprobante.ToString("D8")
+                        &nbsp;|&nbsp; <strong>CAE:</strong> @_notaCredito.CAE
+                    </p>
+                    <div class="d-flex flex-wrap align-items-end gap-3">
+                        <button class="btn btn-outline-secondary"
+                                @onclick="DescargarNotaCreditoPdf"
+                                disabled="@_procesandoNotaCredito">
+                            <i class="bi bi-download"></i> Descargar nota de crédito (PDF)
+                        </button>
+
+                        <div class="flex-grow-1" style="min-width: 260px;">
+                            <label class="form-label mb-1">Enviar por email a:</label>
+                            <div class="input-group">
+                                <input type="email" class="form-control" @bind="_emailDestino"
+                                       placeholder="correo@ejemplo.com" />
+                                <button class="btn btn-outline-success"
+                                        @onclick="EnviarNotaCreditoEmail"
+                                        disabled="@(_procesandoNotaCredito || string.IsNullOrWhiteSpace(_emailDestino))">
+                                    @(_procesandoNotaCredito ? "Enviando..." : "Enviar")
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
 }
 else
 {
@@ -231,6 +281,10 @@ else
     private string? _emailDestino;
     private bool _procesandoComprobante;
 
+    // Nota de crédito (ventas anuladas)
+    private ComprobanteDto? _notaCredito;
+    private bool _procesandoNotaCredito;
+
     // Anulación
     private bool _showAnularModal;
     private string _anularMotivo = string.Empty;
@@ -257,6 +311,11 @@ else
 
             // Precargar el email del cliente (editable) para el envío del comprobante.
             _emailDestino = _venta?.ClienteEmail;
+
+            if (_venta?.Estado == EstadoVenta.Anulada)
+            {
+                await CargarNotaCredito();
+            }
         }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
@@ -269,6 +328,98 @@ else
         finally
         {
             _isLoading = false;
+        }
+    }
+
+    /// <summary>Consulta si la venta anulada tiene una nota de crédito emitida (404 = todavía no).</summary>
+    private async Task CargarNotaCredito()
+    {
+        try
+        {
+            var response = await Http.GetAsync($"api/facturacion/nota-credito/{Id}");
+            _notaCredito = response.IsSuccessStatusCode
+                ? await response.Content.ReadFromJsonAsync<ComprobanteDto>()
+                : null;
+        }
+        catch (Exception)
+        {
+            _notaCredito = null;
+        }
+    }
+
+    private async Task ActualizarNotaCredito()
+    {
+        _procesandoNotaCredito = true;
+        try
+        {
+            await CargarNotaCredito();
+        }
+        finally
+        {
+            _procesandoNotaCredito = false;
+        }
+    }
+
+    private async Task DescargarNotaCreditoPdf()
+    {
+        _procesandoNotaCredito = true;
+        _errorMessage = null;
+        _successMessage = null;
+
+        try
+        {
+            var response = await Http.GetAsync($"api/facturacion/nota-credito/{Id}/pdf");
+            if (response.IsSuccessStatusCode)
+            {
+                var bytes = await response.Content.ReadAsByteArrayAsync();
+                await JS.InvokeVoidAsync("downloadFileFromBytes", $"nota_credito_venta_{Id}.pdf", "application/pdf", bytes);
+            }
+            else
+            {
+                _errorMessage = "No se pudo descargar la nota de crédito.";
+            }
+        }
+        catch (Exception)
+        {
+            _errorMessage = "Error al descargar la nota de crédito.";
+        }
+        finally
+        {
+            _procesandoNotaCredito = false;
+        }
+    }
+
+    private async Task EnviarNotaCreditoEmail()
+    {
+        if (string.IsNullOrWhiteSpace(_emailDestino))
+            return;
+
+        _procesandoNotaCredito = true;
+        _errorMessage = null;
+        _successMessage = null;
+
+        try
+        {
+            var request = new { Email = _emailDestino.Trim() };
+            var response = await Http.PostAsJsonAsync($"api/facturacion/nota-credito/{Id}/enviar-email", request);
+
+            if (response.IsSuccessStatusCode)
+            {
+                _successMessage = $"Nota de crédito enviada por email a {_emailDestino.Trim()}.";
+            }
+            else
+            {
+                var errorResult = await ApiErrorParser.ParseAsync(response);
+                _errorMessage = errorResult.GeneralError ?? "No se pudo enviar la nota de crédito por email.";
+            }
+        }
+        catch (Exception)
+        {
+            _errorMessage = "Error de conexión. Intente nuevamente.";
+        }
+        finally
+        {
+            _procesandoNotaCredito = false;
         }
     }
 

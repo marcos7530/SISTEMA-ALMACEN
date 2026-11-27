@@ -445,10 +445,27 @@ main {
 }
 
 /* ===== AUTH PAGES ===== */
+/* En las paginas de autenticacion no hay sidebar, por lo que neutralizamos el
+   margen reservado para ella y centramos la tarjeta en toda la ventana. */
+main:has(.login-container),
+main:has(.auth-container) {
+    margin-left: 0;
+}
+
+main:has(.login-container) .content,
+main:has(.auth-container) .content {
+    min-height: 100vh;
+    max-width: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
 .login-container,
 .auth-container {
+    width: 100%;
     max-width: 420px;
-    margin: 3rem auto;
+    margin: 0 auto;
     padding: 2.5rem;
     border-radius: var(--radius);
     background: var(--surface-card);
@@ -462,7 +479,8 @@ main {
     color: var(--primary);
 }
 
-.login-container .btn-primary {
+.login-container .btn-primary,
+.auth-container .btn-primary {
     width: 100%;
     margin-top: 0.5rem;
 }
@@ -704,7 +722,7 @@ main {
 
     .login-container,
     .auth-container {
-        margin: 1.5rem 1rem;
+        margin: 0 1rem;
         padding: 1.5rem;
     }
 

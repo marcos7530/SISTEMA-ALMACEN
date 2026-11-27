@@ -81,7 +81,31 @@ public class ProductosController : ControllerBase
             return NotFound(new { message = "Producto no encontrado con ese código de barras." });
         }
 
+        // Existe pero está inhabilitado: se informa con un código específico para que el cliente
+        // pueda avisar al usuario (y ofrecer reactivarlo si es administrador).
+        if (!producto.Activo)
+        {
+            return Conflict(new
+            {
+                message = $"El producto «{producto.Nombre}» está inhabilitado y no puede venderse.",
+                code = "PRODUCTO_INACTIVO",
+                productoId = producto.Id,
+                nombre = producto.Nombre
+            });
+        }
+
         return Ok(producto);
+    }
+
+    /// <summary>
+    /// Obtiene el margen de ganancia por defecto del sistema (porcentaje).
+    /// Usado por el formulario de productos para sugerir el precio de venta.
+    /// </summary>
+    [HttpGet("margen-defecto")]
+    [Authorize(Policy = "RequireAdmin")]
+    public ActionResult<decimal> GetMargenDefecto()
+    {
+        return Ok(_productoService.GetMargenDefecto());
     }
 
     /// <summary>
@@ -209,9 +233,9 @@ public class ProductosController : ControllerBase
         {
             if (result.HasFieldErrors)
             {
-                return BadRequest(new { message = result.ErrorMessage, errors = result.FieldErrors });
+                return BadRequest(new { message = result.ErrorMessage, errorCode = result.ErrorCode, errors = result.FieldErrors });
             }
-            return BadRequest(new { message = result.ErrorMessage });
+            return BadRequest(new { message = result.ErrorMessage, errorCode = result.ErrorCode });
         }
 
         return Ok(result.Value);

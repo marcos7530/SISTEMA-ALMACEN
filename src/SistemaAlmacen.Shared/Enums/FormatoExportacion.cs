@@ -6,6 +6,5 @@ namespace SistemaAlmacen.Shared.Enums;
 public enum FormatoExportacion
 {
     PDF = 1,
-    Excel = 2,
-    CSV = 3
+    Excel = 2
 }

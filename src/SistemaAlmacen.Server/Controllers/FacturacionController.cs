@@ -227,6 +227,102 @@ public class FacturacionController : ControllerBase
     }
 
     /// <summary>
+    /// Consulta la nota de crédito emitida al anular una venta.
+    /// </summary>
+    /// <param name="ventaId">ID de la venta anulada.</param>
+    [HttpGet("nota-credito/{ventaId:int}")]
+    [ProducesResponseType(typeof(ComprobanteDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ComprobanteDto>> GetNotaCredito(int ventaId)
+    {
+        var notaCredito = await _facturacionService.ConsultarNotaCreditoAsync(ventaId);
+
+        if (notaCredito is null)
+            return NotFound(new { error = "No se encontró una nota de crédito emitida para esta venta." });
+
+        return Ok(notaCredito);
+    }
+
+    /// <summary>
+    /// Genera y descarga el PDF de la nota de crédito de una venta anulada.
+    /// </summary>
+    /// <param name="ventaId">ID de la venta anulada.</param>
+    [HttpGet("nota-credito/{ventaId:int}/pdf")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetNotaCreditoPdf(int ventaId)
+    {
+        var notaCredito = await _facturacionService.ConsultarNotaCreditoAsync(ventaId);
+
+        if (notaCredito is null)
+            return NotFound(new { error = "No se encontró una nota de crédito emitida para esta venta." });
+
+        var pdf = await _facturacionService.GenerarPdfNotaCreditoAsync(ventaId);
+
+        if (pdf.Length == 0)
+            return BadRequest(new { error = "No se pudo generar el PDF de la nota de crédito." });
+
+        return File(pdf, "application/pdf", $"nota_credito_{ventaId}.pdf");
+    }
+
+    /// <summary>
+    /// Envía por email el PDF de la nota de crédito de una venta anulada.
+    /// </summary>
+    /// <param name="ventaId">ID de la venta anulada.</param>
+    [HttpPost("nota-credito/{ventaId:int}/enviar-email")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> EnviarNotaCreditoPorEmail(int ventaId, [FromBody] EnviarComprobanteEmailRequest? request)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        var notaCredito = await _facturacionService.ConsultarNotaCreditoAsync(ventaId);
+        if (notaCredito is null)
+            return NotFound(new { error = "No se encontró una nota de crédito emitida para esta venta." });
+
+        var venta = await _ventaService.GetDetalleCompletoAsync(ventaId);
+        if (venta is null)
+            return NotFound(new { error = "No se encontró la venta." });
+
+        var emailDestino = request?.Email?.Trim();
+        if (string.IsNullOrWhiteSpace(emailDestino))
+        {
+            emailDestino = venta.ClienteEmail;
+        }
+
+        if (string.IsNullOrWhiteSpace(emailDestino))
+            return BadRequest(new { error = "No se indicó un email de destino y el cliente no tiene uno configurado." });
+
+        var pdf = await _facturacionService.GenerarPdfNotaCreditoAsync(ventaId);
+        if (pdf.Length == 0)
+            return BadRequest(new { error = "No se pudo generar el PDF de la nota de crédito." });
+
+        var nombreCliente = string.IsNullOrWhiteSpace(venta.ClienteNombre) ? "Cliente" : venta.ClienteNombre;
+        var asunto = $"Nota de crédito - N° {notaCredito.NumeroComprobante:D8}";
+        var cuerpo =
+            $"<p>Hola {nombreCliente},</p>" +
+            "<p>Adjuntamos la nota de crédito correspondiente a la anulación de tu compra en formato PDF.</p>" +
+            $"<p><strong>Nota de crédito N°:</strong> {notaCredito.NumeroComprobante:D8}<br/>" +
+            $"<strong>CAE:</strong> {notaCredito.CAE}</p>";
+        var nombreArchivo = $"nota_credito_{notaCredito.NumeroComprobante:D8}.pdf";
+
+        try
+        {
+            await _emailSender.SendEmailWithAttachmentAsync(
+                emailDestino, asunto, cuerpo, pdf, nombreArchivo, "application/pdf");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error al enviar la nota de crédito de la venta {VentaId} por email.", ventaId);
+            return BadRequest(new { error = "No se pudo enviar el email. Intentá nuevamente en unos minutos." });
+        }
+
+        return Ok(new { message = $"Nota de crédito enviada a {emailDestino}." });
+    }
+
+    /// <summary>
     /// Prueba la conexión con los Web Services de AFIP.
     /// Solo accesible por Administrador.
     /// </summary>

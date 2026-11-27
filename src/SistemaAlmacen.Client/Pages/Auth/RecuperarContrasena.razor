@@ -3,19 +3,24 @@
 @layout MainLayout
 @inject HttpClient Http
 
-<h3>Recuperar Contraseña</h3>
-
 <div class="auth-container">
+    <div class="text-center mb-4">
+        <i class="bi bi-key" style="font-size: 3rem; color: var(--primary-light);"></i>
+        <h3>Recuperar Contraseña</h3>
+    </div>
+
     @if (_submitted)
     {
         <div class="alert alert-success">
             Si el correo está registrado, recibirás instrucciones para recuperar tu contraseña.
         </div>
-        <a href="/login">Volver al inicio de sesión</a>
+        <div class="login-links">
+            <a href="/login"><i class="bi bi-arrow-left"></i> Volver al inicio de sesión</a>
+        </div>
     }
     else
     {
-        <p>Ingresá tu correo electrónico y te enviaremos instrucciones para restablecer tu contraseña.</p>
+        <p class="text-muted text-center">Ingresá tu correo electrónico y te enviaremos instrucciones para restablecer tu contraseña.</p>
 
         <EditForm Model="@_model" OnValidSubmit="HandleSubmit" FormName="recoverForm">
             <DataAnnotationsValidator />
@@ -31,20 +36,20 @@
                 <ValidationMessage For="@(() => _model.Email)" />
             </div>
 
-            <button type="submit" class="btn btn-primary" disabled="@_isLoading">
+            <button type="submit" class="btn btn-primary btn-lg w-100" disabled="@_isLoading">
                 @if (_isLoading)
                 {
-                    <span>Enviando...</span>
+                    <i class="bi bi-arrow-repeat"></i> <span>Enviando...</span>
                 }
                 else
                 {
-                    <span>Enviar solicitud</span>
+                    <i class="bi bi-send"></i> <span>Enviar solicitud</span>
                 }
             </button>
         </EditForm>
 
         <div class="login-links">
-            <a href="/login">Volver al inicio de sesión</a>
+            <a href="/login"><i class="bi bi-arrow-left"></i> Volver al inicio de sesión</a>
         </div>
     }
 </div>

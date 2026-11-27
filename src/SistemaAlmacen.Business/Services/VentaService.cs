@@ -98,11 +98,17 @@ public class VentaService : IVentaService
                 "PRODUCTO_NO_ENCONTRADO");
 
         // Verificar stock disponible
-        var hasSufficientStock = await _stockService.HasSufficientStockAsync(request.ProductoId, request.Cantidad);
+        // Se suma lo que ya está en el carrito para este producto
+        var cantidadEnCarrito = venta.Detalles
+            .Where(d => d.ProductoId == request.ProductoId)
+            .Sum(d => d.Cantidad);
+        var cantidadTotal = cantidadEnCarrito + request.Cantidad;
+
+        var hasSufficientStock = await _stockService.HasSufficientStockAsync(request.ProductoId, cantidadTotal);
 
         if (!hasSufficientStock)
             return Result<DetalleVentaDto>.Failure(
-                $"Stock insuficiente para el producto '{producto.Nombre}'. Disponible: {producto.Stock}, solicitado: {request.Cantidad}.",
+                $"Stock insuficiente para el producto '{producto.Nombre}'. Disponible: {producto.Stock}, en carrito: {cantidadEnCarrito}, solicitado: {request.Cantidad}.",
                 "STOCK_INSUFICIENTE");
 
         // Calcular subtotal

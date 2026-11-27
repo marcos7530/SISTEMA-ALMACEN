@@ -20,7 +20,8 @@ public interface IProductoService
     Task<ProductoDto?> GetByIdAsync(int id);
 
     /// <summary>
-    /// Obtiene un producto activo por su código de barras. Retorna null si no existe.
+    /// Obtiene un producto (activo o inhabilitado) por su código de barras. Retorna null si no existe.
+    /// Revisar <c>Activo</c> en el resultado para saber si está habilitado.
     /// </summary>
     Task<ProductoDto?> GetByCodigoBarrasAsync(string codigoBarras);
 
@@ -43,4 +44,10 @@ public interface IProductoService
     /// Habilita o inhabilita un producto (eliminación/reactivación lógica).
     /// </summary>
     Task<Result> SetActivoAsync(int id, bool activo);
+
+    /// <summary>
+    /// Obtiene el margen de ganancia por defecto del sistema (porcentaje),
+    /// usado cuando un producto no define margen propio ni hereda de su categoría.
+    /// </summary>
+    decimal GetMargenDefecto();
 }

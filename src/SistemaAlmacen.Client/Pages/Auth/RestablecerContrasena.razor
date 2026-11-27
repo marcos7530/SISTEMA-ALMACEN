@@ -4,30 +4,37 @@
 @inject HttpClient Http
 @inject NavigationManager Navigation
 
-<h3>Restablecer Contraseña</h3>
-
 <div class="auth-container">
+    <div class="text-center mb-4">
+        <i class="bi bi-shield-lock" style="font-size: 3rem; color: var(--primary-light);"></i>
+        <h3>Restablecer Contraseña</h3>
+    </div>
+
     @if (_tokenInvalid)
     {
         <div class="alert alert-danger">
             El enlace de recuperación ya no es válido. Solicitá uno nuevo.
         </div>
-        <a href="/recuperar-contrasena">Solicitar nuevo enlace</a>
+        <div class="login-links">
+            <a href="/recuperar-contrasena"><i class="bi bi-arrow-repeat"></i> Solicitar nuevo enlace</a>
+        </div>
     }
     else if (_success)
     {
         <div class="alert alert-success">
             Tu contraseña fue restablecida exitosamente.
         </div>
-        <a href="/login">Iniciar sesión</a>
+        <div class="login-links">
+            <a href="/login"><i class="bi bi-box-arrow-in-right"></i> Iniciar sesión</a>
+        </div>
     }
     else if (_validatingToken)
     {
-        <p>Validando enlace de recuperación...</p>
+        <p class="text-muted text-center">Validando enlace de recuperación...</p>
     }
     else
     {
-        <p>Ingresá tu nueva contraseña. Debe tener al menos 8 caracteres, una mayúscula, una minúscula y un número.</p>
+        <p class="text-muted text-center">Ingresá tu nueva contraseña. Debe tener al menos 8 caracteres, una mayúscula, una minúscula y un número.</p>
 
         <EditForm Model="@_model" OnValidSubmit="HandleSubmit" FormName="resetForm">
             <DataAnnotationsValidator />
@@ -49,20 +56,20 @@
                 <ValidationMessage For="@(() => _model.ConfirmPassword)" />
             </div>
 
-            <button type="submit" class="btn btn-primary" disabled="@_isLoading">
+            <button type="submit" class="btn btn-primary btn-lg w-100" disabled="@_isLoading">
                 @if (_isLoading)
                 {
-                    <span>Restableciendo...</span>
+                    <i class="bi bi-arrow-repeat"></i> <span>Restableciendo...</span>
                 }
                 else
                 {
-                    <span>Restablecer contraseña</span>
+                    <i class="bi bi-check-lg"></i> <span>Restablecer contraseña</span>
                 }
             </button>
         </EditForm>
 
         <div class="login-links">
-            <a href="/login">Volver al inicio de sesión</a>
+            <a href="/login"><i class="bi bi-arrow-left"></i> Volver al inicio de sesión</a>
         </div>
     }
 </div>

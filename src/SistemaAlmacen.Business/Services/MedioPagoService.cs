@@ -40,7 +40,11 @@ public class MedioPagoService : IMedioPagoService
         if (activo.HasValue)
             mediosPago = mediosPago.Where(mp => mp.Activo == activo.Value).ToList();
 
+        // REACTIVAR CUENTA CORRIENTE: quitar este filtro .Where(!EsCuentaCorriente) para volver a mostrar el
+        // medio "Cuenta Corriente" en la pantalla de administración de medios de pago. Se filtra aquí (no en BD)
+        // para no tocar el seed de migración ni el estado del registro.
         return mediosPago
+            .Where(mp => !mp.EsCuentaCorriente)
             .OrderBy(mp => mp.Nombre)
             .Select(MapToDto)
             .ToList();
@@ -113,10 +117,13 @@ public class MedioPagoService : IMedioPagoService
         if (medioPago.EsSistema)
             return Result.Failure("No se puede desactivar un medio de pago del sistema.", "ES_SISTEMA");
 
-        // No permitir desactivar si hay caja abierta
+        // REACTIVAR CAJA: descomentar este bloque para volver a impedir desactivar un medio de pago
+        // mientras haya una caja abierta. Desactivado junto con la funcionalidad de caja.
+        /*
         var hayCajaAbierta = await _unitOfWork.Cajas.AnyAsync(c => c.Estado == EstadoCaja.Abierta);
         if (hayCajaAbierta)
             return Result.Failure("No se puede desactivar un medio de pago mientras hay una caja abierta.", "CAJA_ABIERTA");
+        */
 
         medioPago.Activo = false;
         _unitOfWork.MediosPago.Update(medioPago);
@@ -139,13 +146,16 @@ public class MedioPagoService : IMedioPagoService
         if (medioPago.Activo == activo)
             return Result.Success();
 
-        // Al inhabilitar: no permitir si hay una caja abierta.
+        // REACTIVAR CAJA: descomentar este bloque para volver a impedir inhabilitar un medio de pago
+        // mientras haya una caja abierta. Desactivado junto con la funcionalidad de caja.
+        /*
         if (!activo)
         {
             var hayCajaAbierta = await _unitOfWork.Cajas.AnyAsync(c => c.Estado == EstadoCaja.Abierta);
             if (hayCajaAbierta)
                 return Result.Failure("No se puede inhabilitar un medio de pago mientras hay una caja abierta.", "CAJA_ABIERTA");
         }
+        */
 
         medioPago.Activo = activo;
         _unitOfWork.MediosPago.Update(medioPago);

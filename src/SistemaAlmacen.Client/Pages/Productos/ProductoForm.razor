@@ -41,22 +41,28 @@ else
 
         <div class="row">
             <div class="col-md-4 mb-3">
-                <label for="precio" class="form-label">Precio de venta</label>
-                <InputNumber id="precio" class="form-control" @bind-Value="_model.Precio" />
-                <ValidationMessage For="@(() => _model.Precio)" />
-            </div>
-            <div class="col-md-4 mb-3">
                 <label for="precioCosto" class="form-label">Precio de costo</label>
-                <InputNumber id="precioCosto" class="form-control" @bind-Value="_model.PrecioCosto" />
+                <input id="precioCosto" type="number" step="0.01" min="0" class="form-control"
+                       value="@FormatNumber(_model.PrecioCosto)" @oninput="OnCostoInput" />
                 <ValidationMessage For="@(() => _model.PrecioCosto)" />
             </div>
             <div class="col-md-4 mb-3">
                 <label for="margen" class="form-label">Margen % (opcional)</label>
-                <InputNumber id="margen" class="form-control" @bind-Value="_model.MargenGanancia" placeholder="Hereda de categoría" />
+                <input id="margen" type="number" step="0.01" min="0" class="form-control"
+                       value="@FormatNumber(_model.MargenGanancia)" @oninput="OnMargenInput" placeholder="Hereda de categoría" />
                 <ValidationMessage For="@(() => _model.MargenGanancia)" />
                 <small class="text-muted">Si se deja vacío, usa el margen de la categoría o el predeterminado.</small>
             </div>
+            <div class="col-md-4 mb-3">
+                <label for="precio" class="form-label">Precio de venta</label>
+                <input id="precio" type="number" class="form-control" readonly
+                       value="@FormatNumber(_model.Precio)" />
+                <ValidationMessage For="@(() => _model.Precio)" />
+                <small class="text-muted">@(_margenInfo ?? "Calculado automáticamente a partir del costo y el margen.")</small>
+            </div>
         </div>
+
+
 
         <div class="row">
             <div class="col-md-6 mb-3">
@@ -74,13 +80,18 @@ else
 
         <div class="mb-3">
             <label for="categoria" class="form-label">Categoría</label>
-            <InputSelect id="categoria" class="form-select" @bind-Value="_model.CategoriaId">
-                <option value="0">-- Seleccione una categoría --</option>
-                @foreach (var cat in _categorias)
-                {
-                    <option value="@cat.Id">@cat.Nombre</option>
-                }
-            </InputSelect>
+            <div class="input-group">
+                <InputSelect id="categoria" class="form-select" @bind-Value="_model.CategoriaId" @bind-Value:after="RecalcularPrecio">
+                    <option value="0">-- Seleccione una categoría --</option>
+                    @foreach (var cat in _categorias)
+                    {
+                        <option value="@cat.Id">@cat.Nombre</option>
+                    }
+                </InputSelect>
+                <button type="button" class="btn btn-outline-success" @onclick="OpenNuevaCategoria">
+                    + Nueva categoría
+                </button>
+            </div>
             <ValidationMessage For="@(() => _model.CategoriaId)" />
         </div>
 
@@ -102,9 +113,66 @@ else
     </EditForm>
 }
 
+@* ----- Modal: Crear nueva categoría sin salir del alta de producto ----- *@
+@if (_showNuevaCategoriaModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Nueva categoría</h5>
+                    <button type="button" class="btn-close" @onclick="CloseNuevaCategoria"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrWhiteSpace(_nuevaCategoriaError))
+                    {
+                        <div class="alert alert-danger py-2">@_nuevaCategoriaError</div>
+                    }
+
+                    <div class="mb-3">
+                        <label class="form-label">Nombre</label>
+                        <input type="text" class="form-control" maxlength="50" @bind="_nuevaCategoria.Nombre"
+                               placeholder="Nombre de la categoría" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Descripción (opcional)</label>
+                        <textarea class="form-control" rows="2" maxlength="200" @bind="_nuevaCategoria.Descripcion"
+                                  placeholder="Detalle adicional..."></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Margen % (opcional)</label>
+                        <input type="number" step="0.01" min="0" class="form-control"
+                               value="@FormatNumber(_nuevaCategoria.MargenGanancia)" @oninput="OnNuevaCategoriaMargenInput"
+                               placeholder="Hereda del margen predeterminado" />
+                        <small class="text-muted">Si se deja vacío, los productos de esta categoría usan el margen predeterminado.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseNuevaCategoria" disabled="@_nuevaCategoriaSaving">
+                        Cancelar
+                    </button>
+                    <button type="button" class="btn btn-success" @onclick="GuardarNuevaCategoria" disabled="@_nuevaCategoriaSaving">
+                        @(_nuevaCategoriaSaving ? "Guardando..." : "Crear categoría")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     [Parameter]
     public int Id { get; set; }
+
+    /// <summary>
+    /// Código de barras recibido por query string (?codigo=...) cuando el alta
+    /// se dispara desde un escaneo de un código no registrado.
+    /// </summary>
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "codigo")]
+    public string? CodigoQuery { get; set; }
 
     private ProductoFormModel _model = new();
     private List<CategoriaDto> _categorias = new();
@@ -112,16 +180,116 @@ else
     private bool _isLoadingProduct;
     private bool _isSaving;
     private string? _errorMessage;
+    private decimal _margenDefecto = 40m;
+    private string? _margenInfo;
+
+    // ----- Estado modal: crear nueva categoría -----
+    private bool _showNuevaCategoriaModal;
+    private CreateCategoriaRequest _nuevaCategoria = new();
+    private string? _nuevaCategoriaError;
+    private bool _nuevaCategoriaSaving;
 
     protected override async Task OnInitializedAsync()
     {
         _isEdit = Id > 0;
         await LoadCategorias();
+        await LoadMargenDefecto();
 
         if (_isEdit)
         {
             await LoadProducto();
         }
+        else if (!string.IsNullOrWhiteSpace(CodigoQuery))
+        {
+            // Viene del flujo "escaneo de código inexistente": precargar el código de barras.
+            _model.CodigoBarras = CodigoQuery.Trim();
+        }
+    }
+
+    private async Task LoadMargenDefecto()
+    {
+        try
+        {
+            _margenDefecto = await Http.GetFromJsonAsync<decimal>("api/productos/margen-defecto");
+        }
+        catch
+        {
+            // Si falla, se mantiene el fallback 40 y el cálculo sigue funcionando.
+        }
+    }
+
+    /// <summary>
+    /// Resuelve el margen efectivo (en %) y su origen siguiendo la jerarquía
+    /// producto > categoría > margen por defecto del sistema. Replica la lógica del backend.
+    /// </summary>
+    private (decimal margen, string origen) ResolverMargenEfectivo()
+    {
+        if (_model.MargenGanancia.HasValue)
+            return (_model.MargenGanancia.Value, "Producto");
+
+        var categoria = _categorias.FirstOrDefault(c => c.Id == _model.CategoriaId);
+        if (categoria?.MargenGanancia is { } margenCat)
+            return (margenCat, "Categoría");
+
+        return (_margenDefecto, "Predeterminado");
+    }
+
+    /// <summary>
+    /// Recalcula el precio de venta a partir del costo y el margen efectivo.
+    /// Precio = costo × (1 + margen/100), redondeado a 2 decimales (igual que el backend).
+    /// </summary>
+    private void RecalcularPrecio()
+    {
+        if (_model.PrecioCosto <= 0)
+        {
+            _margenInfo = "Ingrese un costo mayor a 0 para calcular el precio.";
+            return;
+        }
+
+        var (margen, origen) = ResolverMargenEfectivo();
+        var precio = _model.PrecioCosto * (1 + margen / 100m);
+        _model.Precio = Math.Round(precio, 2, MidpointRounding.AwayFromZero);
+        _margenInfo = $"Margen aplicado: {margen:0.##}% [{origen}]";
+    }
+
+    /// <summary>Actualiza el costo con cada tecla y recalcula el precio al instante.</summary>
+    private void OnCostoInput(ChangeEventArgs e)
+    {
+        _model.PrecioCosto = ParseDecimal(e.Value?.ToString()) ?? 0m;
+        RecalcularPrecio();
+    }
+
+    /// <summary>Actualiza el margen con cada tecla y recalcula el precio al instante.</summary>
+    private void OnMargenInput(ChangeEventArgs e)
+    {
+        _model.MargenGanancia = ParseDecimal(e.Value?.ToString());
+        RecalcularPrecio();
+    }
+
+    /// <summary>
+    /// Formatea un decimal con punto como separador (cultura invariante) para que
+    /// el &lt;input type="number"&gt; del navegador lo acepte. Cadena vacía si es null.
+    /// </summary>
+    private static string FormatNumber(decimal? value)
+    {
+        return value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+    }
+
+    /// <summary>Parsea un decimal aceptando coma o punto; devuelve null si está vacío o es inválido.</summary>
+    private static decimal? ParseDecimal(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+
+        var normalizado = raw.Replace(',', '.');
+        if (decimal.TryParse(normalizado,
+                System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture, out var value))
+        {
+            return value;
+        }
+
+        return null;
     }
 
     private async Task LoadCategorias()
@@ -134,6 +302,83 @@ else
         catch
         {
             _errorMessage = "Error al cargar las categorías.";
+        }
+    }
+
+    private void OpenNuevaCategoria()
+    {
+        _nuevaCategoria = new CreateCategoriaRequest();
+        _nuevaCategoriaError = null;
+        _showNuevaCategoriaModal = true;
+    }
+
+    private void CloseNuevaCategoria()
+    {
+        _showNuevaCategoriaModal = false;
+    }
+
+    /// <summary>Actualiza el margen opcional de la nueva categoría aceptando coma o punto.</summary>
+    private void OnNuevaCategoriaMargenInput(ChangeEventArgs e)
+    {
+        _nuevaCategoria.MargenGanancia = ParseDecimal(e.Value?.ToString());
+    }
+
+    /// <summary>
+    /// Crea la categoría vía API y, si tiene éxito, la agrega a la lista,
+    /// la selecciona en el formulario y recalcula el precio.
+    /// </summary>
+    private async Task GuardarNuevaCategoria()
+    {
+        _nuevaCategoriaError = null;
+
+        if (string.IsNullOrWhiteSpace(_nuevaCategoria.Nombre) || _nuevaCategoria.Nombre.Trim().Length < 3)
+        {
+            _nuevaCategoriaError = "El nombre debe tener al menos 3 caracteres.";
+            return;
+        }
+
+        _nuevaCategoriaSaving = true;
+
+        try
+        {
+            var request = new CreateCategoriaRequest
+            {
+                Nombre = _nuevaCategoria.Nombre.Trim(),
+                Descripcion = string.IsNullOrWhiteSpace(_nuevaCategoria.Descripcion) ? null : _nuevaCategoria.Descripcion.Trim(),
+                MargenGanancia = _nuevaCategoria.MargenGanancia
+            };
+
+            var response = await Http.PostAsJsonAsync("api/categorias", request);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var creada = await response.Content.ReadFromJsonAsync<CategoriaDto>();
+                if (creada is not null)
+                {
+                    _categorias.Add(creada);
+                    _categorias = _categorias.OrderBy(c => c.Nombre).ToList();
+                    _model.CategoriaId = creada.Id;
+                    RecalcularPrecio();
+                }
+
+                CloseNuevaCategoria();
+            }
+            else
+            {
+                var errorResult = await ApiErrorParser.ParseAsync(response);
+                _nuevaCategoriaError = errorResult.GeneralError
+                    ?? (errorResult.HasFieldErrors
+                        ? string.Join(" ", errorResult.FieldErrors.SelectMany(f => f.Value))
+                        : "No se pudo crear la categoría.");
+            }
+        }
+        catch (Exception)
+        {
+            _nuevaCategoriaError = "Error de conexión. Intente nuevamente.";
+        }
+        finally
+        {
+            _nuevaCategoriaSaving = false;
         }
     }
 

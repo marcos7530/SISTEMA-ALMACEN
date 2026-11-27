@@ -146,13 +146,21 @@ public class StockService : IStockService
             return Result<ProductoDto>.Failure("El código de barras es requerido.", "CODIGO_REQUERIDO");
 
         var codigo = request.CodigoBarras.Trim();
+        // Buscar sin filtro de Activo para poder distinguir "no existe" de "existe pero inhabilitado".
         var producto = await _unitOfWork.Productos.FirstOrDefaultAsync(p =>
-            p.Activo && p.CodigoBarras == codigo);
+            p.CodigoBarras == codigo);
 
         if (producto is null)
             return Result<ProductoDto>.Failure(
-                $"No se encontró un producto activo con el código de barras '{codigo}'.",
+                $"No se encontró un producto con el código de barras '{codigo}'.",
                 "PRODUCTO_NO_ENCONTRADO");
+
+        if (!producto.Activo)
+            // Producto existente pero inhabilitado: el Id viaja en el código de error
+            // ("PRODUCTO_INHABILITADO:{id}") para que el cliente pueda ofrecer habilitarlo.
+            return Result<ProductoDto>.Failure(
+                $"El producto '{producto.Nombre}' está inhabilitado.",
+                $"PRODUCTO_INHABILITADO:{producto.Id}");
 
         var stockAnterior = producto.Stock;
         var now = DateTime.UtcNow;

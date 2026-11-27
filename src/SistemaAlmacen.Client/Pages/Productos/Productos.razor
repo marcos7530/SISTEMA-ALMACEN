@@ -36,7 +36,6 @@
             <select class="form-select" @bind="_estadoFiltro" @bind:after="ApplyFilter">
                 <option value="activos">Activos</option>
                 <option value="inactivos">Inhabilitados</option>
-                <option value="todos">Todos</option>
             </select>
         </div>
     }
@@ -82,14 +81,14 @@ else
         <tbody>
             @foreach (var producto in _productos)
             {
-                <tr>
+                <tr @key="producto.Id">
                     <td>@producto.Nombre</td>
                     <td>@producto.CategoriaNombre</td>
                     <td>@producto.Precio.ToString("C2")</td>
                     @if (_isAdmin)
                     {
                         <td>@producto.PrecioCosto.ToString("C2")</td>
-                        <td>@producto.MargenEfectivo.ToString("0.##")%</td>
+                        <td>@CalcularMargenReal(producto).ToString("0.##")%</td>
                     }
                     <td>
                         @producto.Stock
@@ -107,6 +106,7 @@ else
                         <td>
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" role="switch"
+                                       @key="@($"estado-{producto.Id}-{producto.Activo}")"
                                        checked="@producto.Activo"
                                        disabled="@(_togglingId == producto.Id)"
                                        @onchange="@(e => CambiarEstado(producto, (bool)e.Value!))" />
@@ -222,7 +222,27 @@ else
                 <div class="modal-body">
                     @if (!string.IsNullOrWhiteSpace(_reponerError))
                     {
-                        <div class="alert alert-danger py-2">@_reponerError</div>
+                        <div class="alert alert-danger py-2 mb-2">@_reponerError</div>
+                    }
+                    @if (_reponerProductoInhabilitadoId is not null)
+                    {
+                        <div class="alert alert-warning py-2 d-flex justify-content-between align-items-center">
+                            <span>Este producto está inhabilitado. ¿Querés habilitarlo para reponer stock?</span>
+                            <button type="button" class="btn btn-sm btn-success ms-2"
+                                    @onclick="HabilitarYReponer" disabled="@_reponerProcessing">
+                                @(_reponerProcessing ? "Procesando..." : "Habilitar y reponer")
+                            </button>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_reponerCodigoNoRegistrado))
+                    {
+                        <div class="alert alert-warning py-2 d-flex justify-content-between align-items-center">
+                            <span>Este producto no está registrado. ¿Querés darlo de alta?</span>
+                            <button type="button" class="btn btn-sm btn-primary ms-2"
+                                    @onclick="DarDeAltaCodigoNoRegistrado" disabled="@_reponerProcessing">
+                                Dar de alta
+                            </button>
+                        </div>
                     }
                     @if (!string.IsNullOrWhiteSpace(_reponerSuccess))
                     {
@@ -262,6 +282,18 @@ else
 }
 
 @code {
+    /// <summary>
+    /// Calcula el margen real del producto sobre el costo: (Precio - Costo) / Costo * 100.
+    /// Devuelve 0 si el costo es 0 o negativo para evitar divisiones inválidas.
+    /// </summary>
+    private static decimal CalcularMargenReal(ProductoDto producto)
+    {
+        if (producto.PrecioCosto <= 0)
+            return 0m;
+
+        return (producto.Precio - producto.PrecioCosto) / producto.PrecioCosto * 100m;
+    }
+
     private List<ProductoDto> _productos = new();
     private List<CategoriaDto> _categorias = new();
     private string? _searchTerm;
@@ -461,6 +493,10 @@ else
     private string? _reponerError;
     private string? _reponerSuccess;
     private bool _reponerProcessing;
+    // Id del producto inhabilitado detectado al escanear; distinto de null habilita la opción de rehabilitarlo.
+    private int? _reponerProductoInhabilitadoId;
+    // Código escaneado que no corresponde a ningún producto; distinto de null ofrece darlo de alta.
+    private string? _reponerCodigoNoRegistrado;
 
     private static string FormatMotivo(MotivoBajaStock motivo) => motivo switch
     {
@@ -553,6 +589,8 @@ else
         _reponerObservacion = null;
         _reponerError = null;
         _reponerSuccess = null;
+        _reponerProductoInhabilitadoId = null;
+        _reponerCodigoNoRegistrado = null;
         _showReponerModal = true;
     }
 
@@ -573,6 +611,8 @@ else
     {
         _reponerError = null;
         _reponerSuccess = null;
+        _reponerProductoInhabilitadoId = null;
+        _reponerCodigoNoRegistrado = null;
 
         if (string.IsNullOrWhiteSpace(_reponerCodigo))
         {
@@ -615,6 +655,33 @@ else
             else
             {
                 var errorResult = await ApiErrorParser.ParseAsync(response);
+
+                var codigoError = errorResult.ErrorCode;
+
+                // Si el código escaneado no corresponde a ningún producto, avisamos y
+                // ofrecemos dar de alta un nuevo producto (sin redirigir automáticamente).
+                if (codigoError == "PRODUCTO_NO_ENCONTRADO")
+                {
+                    _reponerCodigoNoRegistrado = _reponerCodigo.Trim();
+                    _reponerError = errorResult.GeneralError
+                        ?? "El producto escaneado no está registrado.";
+                    return;
+                }
+
+                // Si el producto existe pero está inhabilitado, el backend envía
+                // "PRODUCTO_INHABILITADO:{id}". Ofrecemos habilitarlo en el acto.
+                if (codigoError is not null && codigoError.StartsWith("PRODUCTO_INHABILITADO:", StringComparison.Ordinal))
+                {
+                    var idTexto = codigoError["PRODUCTO_INHABILITADO:".Length..];
+                    if (int.TryParse(idTexto, out var productoId))
+                    {
+                        _reponerProductoInhabilitadoId = productoId;
+                        _reponerError = errorResult.GeneralError
+                            ?? "El producto escaneado está inhabilitado.";
+                        return;
+                    }
+                }
+
                 _reponerError = errorResult.GeneralError ?? "Error al reponer el stock.";
             }
         }
@@ -626,6 +693,60 @@ else
         {
             _reponerProcessing = false;
         }
+    }
+
+    /// <summary>
+    /// Habilita el producto inhabilitado detectado al escanear y, si tuvo éxito,
+    /// reintenta la reposición de stock automáticamente.
+    /// </summary>
+    private async Task HabilitarYReponer()
+    {
+        if (_reponerProductoInhabilitadoId is not int productoId)
+            return;
+
+        _reponerError = null;
+        _reponerProcessing = true;
+
+        try
+        {
+            var request = new CambiarEstadoRequest { Activo = true };
+            var response = await Http.PatchAsJsonAsync($"api/productos/{productoId}/estado", request);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorResult = await ApiErrorParser.ParseAsync(response);
+                _reponerError = errorResult.GeneralError ?? "No se pudo habilitar el producto.";
+                return;
+            }
+
+            // Producto habilitado: limpiar el estado y reintentar la reposición.
+            _reponerProductoInhabilitadoId = null;
+        }
+        catch (Exception)
+        {
+            _reponerError = "Error de conexión. Intente nuevamente.";
+            return;
+        }
+        finally
+        {
+            _reponerProcessing = false;
+        }
+
+        await ConfirmReponer();
+    }
+
+    /// <summary>
+    /// Deriva al alta de un nuevo producto con el código escaneado precargado.
+    /// Se invoca desde el cartel que aparece cuando el código no está registrado.
+    /// </summary>
+    private void DarDeAltaCodigoNoRegistrado()
+    {
+        if (string.IsNullOrWhiteSpace(_reponerCodigoNoRegistrado))
+            return;
+
+        var codigo = _reponerCodigoNoRegistrado;
+        CloseReponer();
+        Navigation.NavigateTo($"/productos/crear?codigo={Uri.EscapeDataString(codigo)}");
     }
 
     private void ClearMessages()

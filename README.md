@@ -230,7 +230,7 @@ https://localhost:5001/openapi/v1.json
 | POST | `/api/caja/abrir` | Abrir caja |
 | POST | `/api/caja/cerrar` | Cerrar caja |
 | GET | `/api/reportes/ventas` | Reporte de ventas |
-| POST | `/api/reportes/exportar` | Exportar a PDF/Excel/CSV |
+| POST | `/api/reportes/exportar` | Exportar a PDF/Excel |
 | POST | `/api/facturacion/emitir/{id}` | Emitir comprobante AFIP |
 | GET | `/api/auditoria` | Historial de auditoría |
 

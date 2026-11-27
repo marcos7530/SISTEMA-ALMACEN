@@ -114,7 +114,7 @@ public class ReportesController : ControllerBase
     }
 
     /// <summary>
-    /// Exporta un reporte al formato solicitado (PDF, Excel, CSV).
+    /// Exporta un reporte al formato solicitado (PDF, Excel).
     /// Retorna el archivo para descarga.
     /// Acceso restringido a Administrador.
     /// </summary>
@@ -150,7 +150,6 @@ public class ReportesController : ControllerBase
     {
         FormatoExportacion.PDF => "application/pdf",
         FormatoExportacion.Excel => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        FormatoExportacion.CSV => "text/csv",
         _ => "application/octet-stream"
     };
 
@@ -163,7 +162,6 @@ public class ReportesController : ControllerBase
         {
             FormatoExportacion.PDF => "pdf",
             FormatoExportacion.Excel => "xlsx",
-            FormatoExportacion.CSV => "csv",
             _ => "bin"
         };
 

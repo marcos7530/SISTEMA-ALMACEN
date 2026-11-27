@@ -14,8 +14,21 @@
         <h5 class="card-title">Filtros</h5>
         <div class="row g-2">
             <div class="col-md-3">
+                <label for="estadoUsuario">Estado Usuario</label>
+                <InputSelect id="estadoUsuario" class="form-control" @bind-Value="_estadoUsuario" @bind-Value:after="OnEstadoUsuarioChanged">
+                    <option value="activos">Activos</option>
+                    <option value="inactivos">Inactivos</option>
+                </InputSelect>
+            </div>
+            <div class="col-md-3">
                 <label for="usuario">Usuario</label>
-                <InputNumber id="usuario" class="form-control" @bind-Value="_filter.UsuarioId" />
+                <InputSelect id="usuario" class="form-control" @bind-Value="_selectedUsuarioId">
+                    <option value="">-- Todos --</option>
+                    @foreach (var usuario in UsuariosFiltrados)
+                    {
+                        <option value="@usuario.Id">@usuario.Nombre@(usuario.Activo ? "" : " (inactivo)")</option>
+                    }
+                </InputSelect>
             </div>
             <div class="col-md-3">
                 <label for="fechaInicio">Fecha Inicio</label>
@@ -37,7 +50,13 @@
             </div>
             <div class="col-md-3">
                 <label for="entidad">Entidad</label>
-                <InputText id="entidad" class="form-control" placeholder="Ej: Producto, Venta..." @bind-Value="_filter.EntidadAfectada" />
+                <InputSelect id="entidad" class="form-control" @bind-Value="_filter.EntidadAfectada">
+                    <option value="">-- Todas --</option>
+                    @foreach (var entidad in _entidades)
+                    {
+                        <option value="@entidad">@entidad</option>
+                    }
+                </InputSelect>
             </div>
             <div class="col-md-3 d-flex align-items-end">
                 <button class="btn btn-primary" @onclick="ApplyFilters">Buscar</button>
@@ -104,13 +123,55 @@ else
     private bool _isLoading = true;
     private string? _errorMessage;
     private string _selectedTipoOperacion = "";
+    private string _selectedUsuarioId = "";
+    private string _estadoUsuario = "activos";
+    private List<UsuarioDto> _usuarios = new();
+
+    // Usuarios mostrados en el dropdown según el estado seleccionado (filtrado en cliente).
+    private IEnumerable<UsuarioDto> UsuariosFiltrados => _estadoUsuario switch
+    {
+        "activos" => _usuarios.Where(u => u.Activo),
+        "inactivos" => _usuarios.Where(u => !u.Activo),
+        _ => _usuarios
+    };
+
+    // Entidades dentro del alcance activo del proyecto (módulos visibles en el menú).
+    // Se excluyen las de módulos desactivados: Caja/CajaMovimiento, Cliente/MovimientoCuentaCorriente,
+    // Proveedor/Compra/DetalleCompra. Reactivar aquí si se reactiva el módulo correspondiente en NavMenu.
+    private static readonly string[] _entidades = new[]
+    {
+        "Usuario", "Categoria", "Producto", "Venta", "DetalleVenta",
+        "MovimientoStock", "MedioPago", "Comprobante"
+    };
 
     protected override async Task OnInitializedAsync()
     {
         // Por defecto, mostrar la última semana (fecha fin = hoy, inicio = 7 días atrás).
         _filter.FechaFin = DateTime.Today;
         _filter.FechaInicio = DateTime.Today.AddDays(-7);
+        await LoadUsuariosAsync();
         await LoadData();
+    }
+
+    private async Task LoadUsuariosAsync()
+    {
+        try
+        {
+            // Todos los usuarios (activos e inactivos): un registro de auditoría puede
+            // pertenecer a un usuario que luego fue desactivado. Sin filtro 'activo'.
+            // Ordenados: primero activos, luego por nombre. PageSize alto para traerlos todos.
+            var result = await Http.GetFromJsonAsync<PaginatedResult<UsuarioDto>>(
+                "api/usuarios?Page=1&PageSize=1000");
+            _usuarios = result?.Items
+                .OrderByDescending(u => u.Activo)
+                .ThenBy(u => u.Nombre)
+                .ToList() ?? new List<UsuarioDto>();
+        }
+        catch (Exception)
+        {
+            // Si falla la carga de usuarios, el filtro queda vacío pero la pantalla sigue funcionando.
+            _usuarios = new List<UsuarioDto>();
+        }
     }
 
     private async Task LoadData()
@@ -161,6 +222,11 @@ else
         else
             _filter.TipoOperacion = null;
 
+        if (!string.IsNullOrEmpty(_selectedUsuarioId) && int.TryParse(_selectedUsuarioId, out var usuarioVal))
+            _filter.UsuarioId = usuarioVal;
+        else
+            _filter.UsuarioId = null;
+
         _filter.Page = 1;
         await LoadData();
     }
@@ -174,7 +240,20 @@ else
             FechaInicio = DateTime.Today.AddDays(-7)
         };
         _selectedTipoOperacion = "";
+        _selectedUsuarioId = "";
+        _estadoUsuario = "activos";
         await LoadData();
+    }
+
+    private void OnEstadoUsuarioChanged()
+    {
+        // Si el usuario seleccionado ya no está en la lista filtrada, limpiar la selección
+        // para no enviar un filtro que no corresponde al estado mostrado.
+        if (!string.IsNullOrEmpty(_selectedUsuarioId)
+            && !UsuariosFiltrados.Any(u => u.Id.ToString() == _selectedUsuarioId))
+        {
+            _selectedUsuarioId = "";
+        }
     }
 
     private async Task GoToPage(int page)

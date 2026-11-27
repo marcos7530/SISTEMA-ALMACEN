@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -134,6 +133,7 @@ public class ReporteService : IReporteService
         var productos = await _context.Productos
             .AsNoTracking()
             .Include(p => p.Categoria)
+            .Where(p => p.Stock > 0)
             .OrderBy(p => p.Nombre)
             .Select(p => new ReporteInventarioDto
             {
@@ -308,7 +308,6 @@ public class ReporteService : IReporteService
         // Generar el archivo en el formato solicitado
         return request.Formato switch
         {
-            FormatoExportacion.CSV => GenerarCsv(headers, rows),
             FormatoExportacion.Excel => GenerarExcel(headers, rows, request.TipoReporte),
             FormatoExportacion.PDF => GenerarPdf(headers, rows, request.TipoReporte, request.FechaInicio, request.FechaFin),
             _ => throw new ArgumentException($"Formato de exportación no soportado: {request.Formato}")
@@ -393,44 +392,6 @@ public class ReporteService : IReporteService
         }).ToList();
 
         return (headers, rows);
-    }
-
-    /// <summary>
-    /// Genera un archivo CSV con BOM UTF-8.
-    /// </summary>
-    private static byte[] GenerarCsv(string[] headers, List<string[]> rows)
-    {
-        var sb = new StringBuilder();
-        sb.AppendLine(string.Join(",", headers.Select(EscaparCsv)));
-
-        foreach (var row in rows)
-        {
-            sb.AppendLine(string.Join(",", row.Select(EscaparCsv)));
-        }
-
-        // UTF-8 BOM para compatibilidad con Excel
-        var bom = Encoding.UTF8.GetPreamble();
-        var content = Encoding.UTF8.GetBytes(sb.ToString());
-        var result = new byte[bom.Length + content.Length];
-        bom.CopyTo(result, 0);
-        content.CopyTo(result, bom.Length);
-        return result;
-    }
-
-    /// <summary>
-    /// Escapa un valor para CSV (comillas dobles si contiene comas, comillas o saltos de línea).
-    /// </summary>
-    private static string EscaparCsv(string value)
-    {
-        if (string.IsNullOrEmpty(value))
-            return string.Empty;
-
-        if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
-        {
-            return $"\"{value.Replace("\"", "\"\"")}\"";
-        }
-
-        return value;
     }
 
     // --- Estilo del Excel (coherente con la identidad visual de la app) ---

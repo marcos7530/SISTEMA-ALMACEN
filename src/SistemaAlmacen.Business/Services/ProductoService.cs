@@ -59,8 +59,9 @@ public class ProductoService : IProductoService
     /// <inheritdoc />
     public async Task<ProductoDto?> GetByCodigoBarrasAsync(string codigoBarras)
     {
+        // Incluye inactivos: el llamador decide qué hacer (p. ej. avisar que está inhabilitado).
         var producto = await _unitOfWork.Productos.FirstOrDefaultAsync(p =>
-            p.Activo && p.CodigoBarras == codigoBarras);
+            p.CodigoBarras == codigoBarras);
 
         if (producto is null)
             return null;
@@ -229,6 +230,9 @@ public class ProductoService : IProductoService
 
         return null;
     }
+
+    /// <inheritdoc />
+    public decimal GetMargenDefecto() => MargenDefecto;
 
     private ProductoDto MapToDto(Producto producto)
     {
