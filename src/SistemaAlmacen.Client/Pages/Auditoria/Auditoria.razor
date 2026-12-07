@@ -91,7 +91,7 @@ else
             @foreach (var item in _result.Items)
             {
                 <tr>
-                    <td>@item.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>@ArgentinaTimeZone.ToLocal(item.Fecha).ToString("dd/MM/yyyy HH:mm")</td>
                     <td>@item.Usuario</td>
                     <td>@item.TipoOperacion</td>
                     <td>@item.EntidadAfectada</td>

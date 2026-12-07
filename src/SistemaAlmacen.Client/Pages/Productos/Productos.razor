@@ -19,7 +19,7 @@
 <div class="row mb-3">
     <div class="col-md-4">
         <input type="text" class="form-control" placeholder="Buscar por nombre..."
-               @bind="_searchTerm" @bind:event="oninput" @onkeyup="HandleSearchKeyUp" />
+               value="@_searchTerm" @oninput="OnSearchInput" @onkeyup="HandleSearchKeyUp" />
     </div>
     <div class="col-md-2">
         <select class="form-select" @bind="_selectedCategoriaId" @bind:after="ApplyFilter">
@@ -399,10 +399,34 @@ else
         await LoadProductos();
     }
 
+    private CancellationTokenSource? _searchDebounce;
+
+    // Busca automáticamente mientras se escribe (espera 300 ms sin tipear).
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        _searchTerm = e.Value?.ToString();
+
+        _searchDebounce?.Cancel();
+        _searchDebounce?.Dispose();
+        _searchDebounce = new CancellationTokenSource();
+        var token = _searchDebounce.Token;
+
+        try
+        {
+            await Task.Delay(300, token);
+            await ApplyFilter();
+        }
+        catch (TaskCanceledException)
+        {
+            // Llegó otra tecla: se descarta esta búsqueda.
+        }
+    }
+
     private async Task HandleSearchKeyUp(KeyboardEventArgs e)
     {
         if (e.Key == "Enter")
         {
+            _searchDebounce?.Cancel();
             await ApplyFilter();
         }
     }
