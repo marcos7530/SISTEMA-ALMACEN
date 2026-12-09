@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using SistemaAlmacen.Business.Interfaces;
 using SistemaAlmacen.Data.Entities;
 using SistemaAlmacen.Data.Repositories;
@@ -12,11 +13,15 @@ namespace SistemaAlmacen.Business.Services;
 public class CategoriaService : ICategoriaService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IConfiguration _configuration;
 
-    public CategoriaService(IUnitOfWork unitOfWork)
+    public CategoriaService(IUnitOfWork unitOfWork, IConfiguration configuration)
     {
         _unitOfWork = unitOfWork;
+        _configuration = configuration;
     }
+
+    private decimal MargenDefecto => _configuration.GetValue<decimal>("Compras:MargenDefecto", 40m);
 
     /// <inheritdoc />
     public async Task<List<CategoriaDto>> GetAllAsync(bool? activo = null)
@@ -77,9 +82,27 @@ public class CategoriaService : ICategoriaService
 
         categoria.Nombre = request.Nombre.Trim();
         categoria.Descripcion = request.Descripcion?.Trim();
+        var margenCambio = categoria.MargenGanancia != request.MargenGanancia;
         categoria.MargenGanancia = request.MargenGanancia;
 
         _unitOfWork.Categorias.Update(categoria);
+
+        // Si cambió el margen de la categoría, se recalcula el precio de venta de los
+        // productos de la categoría que no tienen margen propio (activos e inactivos).
+        // Los productos con costo 0 quedan con precio 0 (CalcularPrecioSugerido devuelve 0 si costo <= 0).
+        if (margenCambio)
+        {
+            var margenEfectivo = request.MargenGanancia ?? MargenDefecto;
+            var productos = await _unitOfWork.Productos.GetAllAsync();
+
+            foreach (var producto in productos.Where(p =>
+                         p.CategoriaId == id && p.MargenGanancia == null))
+            {
+                producto.Precio = MargenCalculator.CalcularPrecioSugerido(producto.PrecioCosto, margenEfectivo);
+                _unitOfWork.Productos.Update(producto);
+            }
+        }
+
         await _unitOfWork.SaveChangesAsync();
 
         return Result<CategoriaDto>.Success(MapToDto(categoria));

@@ -7,6 +7,7 @@ using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using SistemaAlmacen.Data.Entities;
+using SistemaAlmacen.Shared.Common;
 using SistemaAlmacen.Shared.Enums;
 
 namespace SistemaAlmacen.Business.Services;
@@ -165,7 +166,7 @@ public class ComprobantePdfGenerator
                 receptor.Item().Text($"Condición frente al IVA: {condReceptor}");
                 if (!string.IsNullOrWhiteSpace(cliente?.Direccion))
                     receptor.Item().Text($"Domicilio: {cliente!.Direccion}");
-                receptor.Item().Text($"Fecha de Venta: {venta.Fecha:dd/MM/yyyy HH:mm}");
+                receptor.Item().Text($"Fecha de Venta: {ArgentinaTimeZone.ToLocal(venta.Fecha):dd/MM/yyyy HH:mm}");
                 receptor.Item().Text($"Vendedor: {vendedor}");
                 receptor.Item().Text("Condición de Venta: Contado");
             });
